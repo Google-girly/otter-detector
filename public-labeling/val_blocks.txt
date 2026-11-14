@@ -1,0 +1,12 @@
+# Time blocks pinned to the validation set (see export_dataset.py).
+# Never remove a line: that would leak previously-validated frames into training
+# and make old and new scores incomparable. Blocks not listed here are assigned
+# by hash, so new days still contribute ~20% to validation.
+# Chosen 2026-11-14: spread across the 11-11 afternoon (light changes) + the only
+# other day we have. ~24% of frames, ~21% of boxes, empty ratio ~= overall.
+2026-11-11 15:30
+2026-11-11 16:10
+2026-11-11 16:50
+2026-11-11 17:10
+2026-11-12 16:30
+2026-11-12 22:10

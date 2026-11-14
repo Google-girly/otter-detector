@@ -71,11 +71,17 @@ def _public_name(full_name: str) -> str:
 # All routes live under /api so they don't conflict with the frontend on Vercel
 router = APIRouter(prefix="/api")
 
-# A random unlabeled image, picked from a batch of 50 so concurrent volunteers
-# rarely get the same one.
+# A random pick from the 50 highest-priority unlabeled images. Priority comes
+# from rank_unlabeled.py (frames the model is unsure about come first); frames
+# with no priority yet go last. Picking randomly within the 50 means concurrent
+# volunteers rarely get the same one.
 @router.get("/next-image")
 def get_next_image(user=Depends(require_user)):
-    response = supabase.table("images").select("*").eq("is_labeled", False).limit(50).execute()
+    query = supabase.table("images").select("*").eq("is_labeled", False)
+    try:
+        response = query.order("priority", desc=True, nullsfirst=False).limit(50).execute()
+    except Exception:  # noqa: BLE001 — priority column not added yet (db/add_priority.sql)
+        response = supabase.table("images").select("*").eq("is_labeled", False).limit(50).execute()
     if not response.data:
         return {"message": "All images labeled!"}
     return random.choice(response.data)
