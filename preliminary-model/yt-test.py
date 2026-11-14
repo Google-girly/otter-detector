@@ -8,7 +8,7 @@ model = YOLO("../models/otter_v1.pt")
 # options to control yt-dlp's behavior
 ydl_opts = {
     'quiet': True,      # suppress terminal output
-    'format': 'best',   # grab the best quality stream available
+    'format': 'bestvideo/best',   # grab the best quality stream available
 }
 
 # create a yt-dlp instance with our options

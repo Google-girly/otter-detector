@@ -192,9 +192,16 @@ An admin view behind `ADMIN_PASSWORD` shows completion stats and lets you correc
 anyone's boxes after the fact.
 
 `export_dataset.py` turns the result into a YOLO dataset: downloads the
-originals, 80/20 split, pixel boxes → normalized YOLO lines (normalizing boxes
-that were drawn right-to-left or bottom-to-top along the way), empty label files
-for otter-free frames, and a `data.yaml`.
+originals, pixel boxes → normalized YOLO lines (normalizing boxes drawn
+right-to-left or bottom-to-top), empty label files for otter-free frames, a
+`data.yaml`, and a `split.csv` recording where every frame went.
+
+The train/valid split is **by 10-minute time block, never by frame.** Frames of
+one clip are near-duplicates, and clips minutes apart show the same otters in
+the same light, so a per-frame shuffle leaks and inflates mAP. Blocks listed in
+`val_blocks.txt` are validation; later days are assigned by a hash of the block
+name. A block never changes sides, so the validation set only grows and scores
+stay comparable. Never delete a line from `val_blocks.txt`.
 
 ### 3b. Evaluation — scoring a model
 
@@ -250,8 +257,8 @@ yolo detect train model=../models/otter_v2.pt data=dataset/data.yaml \
 Fine-tune *from the current model*, not from scratch — a low `lr0` adapts it to
 new footage without discarding what it already knows. Both `pipeline.py` and
 `export_dataset.py` print this command at the end of a run with their own paths
-filled in — though `export_dataset.py` still hardcodes `otter_v1.pt` as the
-starting model, so change that to whatever you're actually fine-tuning from.
+filled in (`export_dataset.py` prints `otter_v2.pt`; change it to whatever
+you're actually fine-tuning from).
 
 Ultralytics writes to `runs/detect/train*/weights/best.pt`. Promote a keeper by
 copying it to `models/otter_vN.pt`; every script in the repo loads from `models/`
