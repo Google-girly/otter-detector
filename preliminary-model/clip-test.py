@@ -14,6 +14,9 @@ Run from preliminary-model/:
 
   # local files, with the v1 model
   ../.venv/bin/python clip-test.py --model ../models/otter_v1.pt some-clip.mp4
+
+  # watch it live in a window instead of saving a file ('q' quits, space pauses)
+  ../.venv/bin/python clip-test.py --show --model ../models/otter_v3.pt some-clip.mp4
 """
 
 import argparse
@@ -61,7 +64,9 @@ def open_writer(path, w, h, fps):
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
-def annotate(model, src, dst, conf, device):
+def annotate(model, src, dst, conf, device, show=False):
+    """Returns stats, or None if the clip couldn't be opened. With show=True the
+    frames go to a window instead of a file; stats[-1] is True if the user quit."""
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
         print(f"  SKIP {src.name} — could not open")
@@ -70,9 +75,10 @@ def annotate(model, src, dst, conf, device):
     fps = cap.get(cv2.CAP_PROP_FPS) or 15
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    proc = open_writer(dst, w, h, round(fps, 2))
+    proc = None if show else open_writer(dst, w, h, round(fps, 2))
 
     frames, frames_with_otter, total_boxes = 0, 0, 0
+    quit_all = False
     while True:
         ret, frame = cap.read()
         if not ret:
@@ -106,18 +112,28 @@ def annotate(model, src, dst, conf, device):
         cv2.putText(new_frame, hud, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 3)
         cv2.putText(new_frame, hud, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
 
-        proc.stdin.write(new_frame.tobytes())
+        if show:
+            cv2.imshow("otter model (q=quit, space=pause)", new_frame)
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord(" "):
+                key = cv2.waitKey(0) & 0xFF   # paused: any key resumes, q still quits
+            if key == ord("q"):
+                quit_all = True
+                break
+        else:
+            proc.stdin.write(new_frame.tobytes())
         frames += 1
         total_boxes += n
         if n:
             frames_with_otter += 1
-        if frames % 100 == 0:
+        if not show and frames % 100 == 0:
             print(f"    {frames} frames...")
 
     cap.release()
-    proc.stdin.close()
-    proc.wait()
-    return frames, frames_with_otter, total_boxes, fps
+    if proc is not None:
+        proc.stdin.close()
+        proc.wait()
+    return frames, frames_with_otter, total_boxes, fps, quit_all
 
 
 def main():
@@ -129,11 +145,14 @@ def main():
     ap.add_argument("--conf", type=float, default=0.4, help="confidence threshold (yt-test uses 0.4)")
     ap.add_argument("--device", default="mps", help="mps on mac, cpu, or 0 for cuda")
     ap.add_argument("--out", default="~/Desktop/otter-annotated", help="output folder")
+    ap.add_argument("--show", action="store_true",
+                    help="watch in a window instead of saving an annotated mp4 ('q' quits, space pauses)")
     ap.add_argument("--cache", default="clip-cache", help="where downloaded clips land")
     args = ap.parse_args()
 
     out_dir = Path(args.out).expanduser()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if not args.show:
+        out_dir.mkdir(parents=True, exist_ok=True)
     cache = Path(args.cache).expanduser()
 
     sources = [Path(c).expanduser() for c in args.clips]
@@ -150,19 +169,26 @@ def main():
         ap.error("give me some clips: positional paths, --s3 N, or --s3-key")
 
     model_name = Path(args.model).stem
-    print(f"model={model_name} conf>={args.conf} device={args.device} -> {out_dir}")
+    dest = "window" if args.show else out_dir
+    print(f"model={model_name} conf>={args.conf} device={args.device} -> {dest}")
     model = YOLO(args.model)
 
     for src in sources:
         dst = out_dir / f"{src.stem}-{model_name}.mp4"
         print(f"\n{src.name}")
-        stats = annotate(model, src, dst, args.conf, args.device)
+        stats = annotate(model, src, dst, args.conf, args.device, show=args.show)
         if not stats:
             continue
-        frames, hits, boxes, fps = stats
+        frames, hits, boxes, fps, quit_all = stats
         pct = 100 * hits / frames if frames else 0
         print(f"  {frames} frames @ {fps:.1f}fps | otters on {hits} ({pct:.0f}%) | {boxes} boxes")
-        print(f"  -> {dst}")
+        if not args.show:
+            print(f"  -> {dst}")
+        if quit_all:
+            break
+
+    if args.show:
+        cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":
