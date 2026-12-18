@@ -112,6 +112,21 @@
   cursor: pointer;
 }
 
+.auth-about {
+  display: block;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  color: #00c4e0;
+  text-decoration: none;
+  text-align: center;
+}
+
+.auth-about:hover {
+  text-decoration: underline;
+}
+
 .auth-links button:hover {
   text-decoration: underline;
 }

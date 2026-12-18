@@ -189,6 +189,7 @@ function Labeler() {
           <span>{me ? me.labels : "–"}</span> labeled
           {me && <> · <span>{me.hours}</span> hrs</>}
         </button>
+        <a className="btn-about" href="/showcase/" title="How the otter detector works">About</a>
         <button className="btn-logout" onClick={() => supabase.auth.signOut()}>Log out</button>
       </div>
     </div>

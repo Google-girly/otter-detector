@@ -28,3 +28,6 @@ dataset/test/images/
 dataset/train/labels.cache
 dataset/valid/labels.cache
 dataset/test/labels.cache
+
+# Showcase videos are served by the labeling site (/showcase)
+!public-labeling/labeling-ui/public/showcase/media/*.mp4

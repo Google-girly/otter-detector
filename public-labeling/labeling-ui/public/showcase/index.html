@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea otter detector</title>
+<meta name="claude:search" content="A project site for a YOLO model that finds sea otters on a live aquarium webcam. Visitors can switch between five model versions on held-out frames, drag a confidence threshold, watch side-by-side detection videos, try drawing a label, browse a searchable log of every design decision, and read the roadmap from otter detection to behavior logging and research. Deep ocean-teal bands over pale rock, like a field-station report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f2ee,#061a20);--ink:light-dark(#10222a,#e2eef0);--mut:light-dark(#4e6168,#94abb0);
+--card:light-dark(#fff,#0a262e);--line:light-dark(#d8dbd5,#173840);
+--sea:light-dark(#0b3a44,#03131a);--seaink:#e6f3f4;--seamut:#9fc3c8;--seacard:light-dark(#0f4955,#0a2a33);--sealine:light-dark(#1c5c69,#16404b);
+--acc:#00b8cf;--acct:light-dark(#00788a,#3fd2e4);--gt:#ffd23f;
+--v1:#e4572e;--v2:#d4569e;--v3:#9b5de5;--v4:#12a594;--v4n:#2e7dd7}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.08;margin:0 0 .4em;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:19px;line-height:1.25}
+p{margin:0 0 .9em;max-width:68ch}
+a{color:var(--acct)}
+img,video{max-width:100%;display:block}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,var(--mut) 14%,transparent);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.sea{background:var(--sea);color:var(--seaink);--ink:var(--seaink);--mut:var(--seamut);--card:var(--seacard);--line:var(--sealine);--acct:#5fe0ef}
+.lede{font-size:18px;color:var(--mut);max-width:62ch}
+.mut{color:var(--mut)}.small{font-size:14px}
+.note{font-size:14px;color:var(--mut);border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:12px 0;max-width:72ch}
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--sea) 94%,transparent);backdrop-filter:blur(6px);color:var(--seaink)}
+nav .wrap{display:flex;gap:4px;align-items:center;padding:6px max(5vw,16px);overflow-x:auto;scrollbar-width:none}
+nav b{font-family:Sora;font-size:15px;margin-right:12px;white-space:nowrap;flex:none}
+nav a{color:var(--seamut);text-decoration:none;padding:10px 10px;border-radius:6px;white-space:nowrap;font-size:14px;flex:none}
+nav a:hover,nav a:focus-visible{color:#fff;background:#ffffff14}
+/* controls */
+button,.chip{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:0}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px}
+input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,3vw,40px);align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:center}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin-top:22px}
+.figs div{border-top:1px solid var(--line);padding-top:8px}
+.figs b{display:block;font:700 clamp(26px,3vw,34px)/1.1 Sora;color:var(--ink)}
+.figs span{font-size:14px;color:var(--mut)}
+/* stage (image+boxes) */
+.stage{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:854/480;touch-action:none;user-select:none}
+.stage img{width:100%;height:100%;object-fit:cover}
+.bx{position:absolute;border:2.5px solid;border-radius:2px;pointer-events:none}
+.bx span{position:absolute;left:-2.5px;bottom:100%;font:600 12px/1 Inter;color:#fff;padding:3px 5px;border-radius:3px 3px 0 0;white-space:nowrap}
+.bx.top span{bottom:auto;top:100%;border-radius:0 0 3px 3px}
+.bx.gt{border-style:dashed;border-color:var(--gt)}.bx.gt span{background:var(--gt);color:#222}
+.bx.draw{border-color:#fff;box-shadow:0 0 0 1px #000}
+.pgbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
+.pgbar label{font-size:14px;color:var(--mut)}
+.tally{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.tally div{font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.tally b{font-family:Sora}
+.thumbs{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 0 4px}
+.thumbs button{flex:none;padding:0;width:96px;min-height:54px;height:54px;overflow:hidden;scroll-snap-align:start;border:2px solid transparent;background:#000}
+.thumbs button[aria-current=true]{border-color:var(--acc)}
+.thumbs img{width:100%;height:100%;object-fit:cover;opacity:.85}
+/* bars */
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:54px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:14px}
+.bar .t{height:22px;background:color-mix(in srgb,var(--mut) 16%,transparent);border-radius:4px;overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:4px;transition:width .25s}
+.bar b{font-family:Sora;text-align:right}
+svg text{font:13px Inter,sans-serif;fill:var(--mut)}
+.chart{width:100%;display:block}
+/* video */
+.vid{border-radius:10px;overflow:hidden;background:#000}
+figure{margin:0}figcaption{font-size:14px;color:var(--mut);margin-top:8px}
+/* lineage */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+.steps .card{position:relative}
+.steps h3{display:flex;align-items:center;gap:8px}
+.steps h3 i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.kv{font-size:14px;margin:8px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.cmp{position:relative;border-radius:10px;overflow:hidden}
+.cmp img{width:100%}
+.cmp .top{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.gal img{border-radius:8px;background:#000}
+/* pipeline */
+.pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:18px 0 26px}
+.pipe button{flex:1 1 150px;text-align:left;padding:12px 14px;border-radius:10px;min-height:64px}
+.pipe button small{display:block;color:var(--mut);font-size:13px}
+.pipe button[aria-pressed=true] small{color:inherit;opacity:.8}
+.panel[hidden]{display:none}
+.hist{display:flex;align-items:flex-end;gap:1px;height:150px}
+.hist i{flex:1;background:var(--mut);min-height:1px;border-radius:1px 1px 0 0}
+.bands3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.bands3 div{border-radius:8px;padding:10px;border:1px solid var(--line)}
+.bands3 b{display:block;font:700 26px/1.1 Sora}
+.sim{display:block;width:100%;height:170px}
+/* decisions */
+.dlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:16px}
+.dec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.dec h3{font-size:17px}
+.dec .meta{font-size:13px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.dec p{font-size:15px;margin:0 0 .5em}
+.dec .why{color:var(--mut)}
+.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:24px}
+.road div{border-radius:12px;padding:16px;background:var(--card);border:1px solid var(--line)}
+.road div.now{background:var(--sea);color:var(--seaink);border-color:var(--sea)}
+.road small{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}.road .now small{color:var(--seamut)}
+.road h3{font-size:18px;margin-bottom:6px}.road p{font-size:15px;margin:0}
+.tl{display:grid;gap:10px}
+.tl div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;font-size:15px;border-top:1px solid var(--line);padding-top:10px}
+.tl time{font-family:Sora;font-weight:600}
+ul.gaps{padding-left:20px;max-width:75ch}ul.gaps li{margin-bottom:8px}
+footer{font-size:14px}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="wrap">
+<b>Sea otter detector</b>
+<a href="#try">Try the models</a><a href="#videos">Videos</a><a href="#scores">Scores</a><a href="#models">Model history</a><a href="#pipeline">Pipeline</a><a href="#decisions">Decisions</a><a href="#future">Roadmap</a>
+</div></nav>
+
+<header class="band" id="try"><div class="wrap hero">
+<div>
+<h1>Teaching a model to find sea otters on a live aquarium cam</h1>
+<p class="lede">Five model generations, a motion-triggered recorder, a volunteer labeling site and a human review loop: the detection stage of a system meant to classify and log otter behavior. On frames none of them trained on, the newest models find otters about four times as well as the first ones.</p>
+<div class="figs" id="figs"></div>
+</div>
+<div>
+<div class="stage" id="pgStage"><img id="pgImg" alt="Otter cam frame from the held-out validation set"></div>
+<div class="pgbar">
+<div class="row" id="pgModels" role="group" aria-label="Models to show"></div>
+</div>
+<div class="pgbar">
+<label for="conf" style="flex:1 1 220px">Confidence threshold <b id="confV"></b><input type="range" id="conf" min="0.05" max="0.9" step="0.05" value="0.25"></label>
+<button class="chip" id="gtBtn" aria-pressed="true"><i style="background:var(--gt)"></i>Volunteer label</button>
+<button id="prev" aria-label="Previous frame">←</button><button id="next" aria-label="Next frame">→</button>
+</div>
+<div class="tally" id="pgTally"></div>
+<div class="thumbs" id="thumbs" aria-label="Frames"></div>
+<p class="small mut" id="pgCap"></p>
+</div>
+</div></header>
+
+<section class="band sea" id="videos"><div class="wrap">
+<h2>All five models, running on the same footage</h2>
+<p class="lede">Each grid is rendered by <code>compare_clip.py</code>: one clip, every model at the image size it was trained at, all at confidence 0.4. The bottom-right tile is the untouched frame.</p>
+<div class="grid2" style="margin-top:20px">
+<figure>
+<div class="vid"><video controls muted loop playsinline preload="metadata" poster="media/compare-dec13.jpg" src="media/compare-dec13.mp4"></video></div>
+<figcaption>December 13, 10:55 — footage recorded after every model was trained. The camera angle and hard morning shadows are new. v1 boxes the shadow of a post as a second otter; v4 and v4n box only the otter.</figcaption>
+<h3 style="margin-top:16px">Frames with a box, out of <span id="decN"></span></h3>
+<div class="bars" id="decBars"></div>
+</figure>
+<figure>
+<div class="vid"><video controls muted loop playsinline preload="metadata" poster="media/compare-nov11.jpg" src="media/compare-nov11.mp4"></video></div>
+<figcaption>November 11, 15:36 — a pinned validation block, so no model trained on these minutes. An otter swims across the dark water. v4n, v1 and v3 draw the most boxes here; v2 and v4 mostly miss it. With no ground truth for this clip, more boxes isn’t automatically better.</figcaption>
+<h3 style="margin-top:16px">Boxes drawn in these 30 seconds (300 frames)</h3>
+<div class="bars" id="novBars"></div>
+</figure>
+</div>
+<h3 style="margin-top:36px">The whole 30-minute clip: boxes per 10 seconds</h3>
+<div class="row" id="tlModels" role="group" aria-label="Series"></div>
+<svg class="chart" id="tlChart" height="240" role="img" aria-label="Boxes per 10 seconds for each model across 30 minutes"></svg>
+<p class="note">Shaded spans are validation blocks; the bright band is the 30-second excerpt above. This clip has no ground truth, so a taller line means more boxes, not better boxes — v1 draws <span id="v1tot"></span> across the clip against v2's <span id="v2tot"></span>.</p>
+<div class="grid2" style="margin-top:28px">
+<figure><div class="vid"><video controls muted loop playsinline preload="metadata" poster="media/raw-nov11.jpg" src="media/raw-nov11.mp4"></video></div>
+<figcaption>What the recorder captures: 720p from the stream, saved as 30-minute chunks by <code>record_full.sh</code> (earlier, one clip per motion event by <code>motion_recorder.py</code>).</figcaption></figure>
+<figure><img src="media/labeling-login.jpg" alt="Otter Labeling sign-in screen" style="border-radius:10px;max-height:420px;margin:auto">
+<figcaption>The volunteer labeling site (React + Vite, hosted on Vercel). Volunteers sign in, draw boxes, and earn service hours.</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band" id="scores"><div class="wrap">
+<h2>v4 and v4n are the first models that work on the new camera view</h2>
+<p class="lede">Every model scored against the <span id="nGt"></span> volunteer-drawn boxes in the <span id="nFr"></span>-frame held-out validation set of <code>dataset_v4</code>. A prediction counts as correct when it overlaps a label by IoU ≥ 0.5. Drag the threshold: it also drives the frames at the top.</p>
+<div class="grid2" style="margin-top:12px">
+<div>
+<label for="conf2" class="small mut">Confidence threshold <b id="confV2"></b><input type="range" id="conf2" min="0.05" max="0.9" step="0.05" value="0.25"></label>
+<div class="tabs" role="group" aria-label="Metric" id="metricTabs"></div>
+<div class="bars" id="scoreBars"></div>
+<p class="small mut" id="bestF1" style="margin-top:12px"></p>
+</div>
+<div>
+<svg class="chart" id="prChart" height="320" role="img" aria-label="Precision against recall for each model across thresholds"></svg>
+<p class="small mut">Precision against recall as the threshold moves from 0.05 to 0.90. Dots mark the current threshold.</p>
+</div>
+</div>
+<p class="note">These numbers disagree with the earlier July result for v2 (precision 0.89, recall 0.51). That was a person judging v2's boxes on 90 frames from 3 July clips; this is IoU against volunteer labels on November footage, where the camera, lighting and labelers all differ. Both are real; the July one measures a narrower slice. v1 trained on 347 Roboflow images and v2 on 937 June frames; neither saw this view.</p>
+</div></section>
+
+<section class="band sea" id="models"><div class="wrap">
+<h2>Five models, each trained on what the last one got wrong</h2>
+<div class="steps" id="lineage" style="margin-top:20px"></div>
+<h3 style="margin-top:36px">Training curves</h3>
+<div class="tabs" id="trTabs" role="group" aria-label="Training metric"></div>
+<svg class="chart" id="trChart" height="240" role="img" aria-label="Validation metric per epoch for v3, v4 and v4n"></svg>
+<p class="note">Ultralytics' own validation after each epoch. v3 was validated on <code>dataset_v3</code>, v4 and v4n on <code>dataset_v4</code>, so v3's curve is not directly comparable. v4n stopped early at epoch 61 (patience 20).</p>
+<h3 style="margin-top:36px">Inside a training run</h3>
+<div class="tabs" id="runTabs" role="group" aria-label="Training run"></div>
+<div class="grid2">
+<div>
+<div class="cmp" id="cmp"><img id="cmpA" alt="Validation batch with volunteer labels"><img id="cmpB" class="top" alt="Validation batch with model predictions"></div>
+<label for="cmpR" class="small mut">Drag: volunteer labels (left) against model predictions (right)<input type="range" id="cmpR" min="0" max="100" value="50"></label>
+</div>
+<div class="gal" id="runGal" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+</div>
+<figure style="margin-top:24px"><img src="media/v4-train_batch0.jpg" alt="Augmented training mosaic from the v4 run" style="border-radius:10px;max-height:520px;margin:auto">
+<figcaption>A v4 training batch: mosaics, flips, grayscale, JPEG compression and brightness shifts, chosen to look like the stream on a bad day.</figcaption></figure>
+</div></section>
+
+<section class="band" id="pipeline"><div class="wrap">
+<h2>The loop that produces the training data</h2>
+<p class="lede">Record only footage where something happened, let the model draft the labels, send only the uncertain frames to people, and measure every model before trusting it. Pick a stage.</p>
+<div class="pipe" id="pipe" role="group" aria-label="Pipeline stage"></div>
+
+<div class="panel" id="p-rec">
+<div class="grid2">
+<div>
+<h3>Motion-triggered recording</h3>
+<p><code>ffmpeg</code> pulls the stream and pipes raw frames to Python. An OpenCV MOG2 background subtractor counts changed pixels on a half-size frame. Idle frames sit in a pre-roll buffer; when motion crosses the area threshold, the buffer is flushed into a new H.264 clip, and recording continues until the scene has been quiet for the tail. Runs on a <code>t3.small</code> that EventBridge starts at 6:55 and stops at 7:05 Pacific.</p>
+<p class="small mut">Try the knobs on a simulated five-minute motion trace.</p>
+</div>
+<div>
+<svg class="sim" id="sim" role="img" aria-label="Simulated motion trace with recorded clips"></svg>
+<div class="row small" style="gap:4px 18px">
+<label style="flex:1 1 160px">Area threshold <b id="sA"></b><input type="range" id="simA" min="0.4" max="3" step="0.1" value="1.2"></label>
+<label style="flex:1 1 160px">Pre-roll <b id="sP"></b><input type="range" id="simP" min="0" max="10" step="1" value="3"></label>
+<label style="flex:1 1 160px">Tail <b id="sT"></b><input type="range" id="simT" min="0" max="30" step="1" value="15"></label>
+</div>
+<p class="small" id="simOut"></p>
+<p class="small mut">Simulated trace for illustration; the defaults are the recorder's real ones.</p>
+</div>
+</div>
+</div>
+
+<div class="panel" id="p-route" hidden>
+<div class="grid2">
+<div>
+<h3>Route each frame by its most confident box</h3>
+<p><code>pipeline.py</code> cuts clips to 1 fps, runs the model, and sends each frame to one of three places. High-confidence frames become training data with no human. The middle band reaches a person with boxes already drawn. Below that, frames are dropped except 5% kept as empty background examples, which teach the model what a kelp shadow isn't.</p>
+<p class="small mut">The histogram is real: v2's top confidence on the <span id="rN"></span> unlabeled November frames that <code>rank_unlabeled.py</code> scored. Move the band edges.</p>
+</div>
+<div>
+<div class="hist" id="hist" aria-hidden="true"></div>
+<div class="row small mut" style="justify-content:space-between"><span>0</span><span>top box confidence (log scale)</span><span>1</span></div>
+<label for="rRev" class="small mut">Review from <b id="rRevV"></b><input type="range" id="rRev" min="0.05" max="0.95" step="0.01" value="0.25"></label>
+<label for="rAuto" class="small mut">Auto-accept from <b id="rAutoV"></b><input type="range" id="rAuto" min="0.1" max="1" step="0.01" value="0.60"></label>
+<div class="bands3" id="bands3"></div>
+</div>
+</div>
+<p class="note">At the default edges, v2 would auto-accept almost nothing on this footage. That is why the November data went to volunteers to label from scratch, ranked by <code>rank_unlabeled.py</code> so the most uncertain frames came first.</p>
+</div>
+
+<div class="panel" id="p-label" hidden>
+<div class="grid2">
+<div>
+<h3>Volunteers draw the ground truth</h3>
+<p>The labeling site serves a random frame from a batch of 50 unlabeled ones, so two volunteers rarely get the same picture. Volunteers sign up with Supabase Auth; each label is credited to them, the leaderboard shows first name and last initial, and every 350 pictures counts as one hour of community service. Images are claimed atomically, so if two people label the same frame only the first gets credit. Admin fixes edit boxes in place, so the volunteer keeps the credit.</p>
+<p>The browser holds only the publishable key, for sign-in. FastAPI verifies the token and does every read and write with the service key; every table has row-level security on with no policies.</p>
+<p class="small mut">Try it: drag on the frame to draw a box around each otter, then check against the volunteer's label.</p>
+</div>
+<div>
+<div class="stage" id="lbStage" style="cursor:crosshair"><img id="lbImg" alt="Frame to label"></div>
+<div class="row" style="margin-top:10px"><button id="lbCheck">Check my boxes</button><button id="lbUndo">Undo</button><button id="lbNew">Another frame</button></div>
+<p class="small" id="lbOut" aria-live="polite"></p>
+</div>
+</div>
+</div>
+
+<div class="panel" id="p-eval" hidden>
+<h3>People score each model before it is trusted</h3>
+<div class="grid2">
+<div>
+<p>In <code>review.html</code> a reviewer records counts, not a category: how many of the model's boxes were right, and how many otters it missed (drawn in). The verdict is derived on the server, and precision and recall are summed over boxes, so a frame with one otter found and one missed counts honestly toward both. Evaluation lives in its own tables, never the labeling ones, so no model is trained on its predecessor's guesses.</p>
+<p><code>export_annotated.py</code> colours each frame by verdict and <code>annotate_model.py</code> runs another model on the same frames, grouped by v2's verdict, so folders line up one-to-one.</p>
+</div>
+<div>
+<div class="row" id="evFilt" role="group" aria-label="Verdict"></div>
+<div class="row" style="margin-top:8px"><button class="chip" id="evModel" aria-pressed="false">Showing v2 — switch to v1</button></div>
+</div>
+</div>
+<div class="gal" id="evGal" style="margin-top:16px"></div>
+<p class="note">July footage, 90 frames. Cyan boxes marked “you” are the reviewer's corrections — exactly the otters the model missed.</p>
+</div>
+
+<div class="panel" id="p-train" hidden>
+<div class="grid2">
+<div>
+<h3>Export, split by time, train, promote</h3>
+<p><code>export_dataset.py</code> turns labeled rows into a YOLO dataset. The train/validation split is by 10-minute block, never by frame: frames of one clip are near-duplicates, so a per-frame shuffle leaks and inflates scores. Blocks listed in <code>val_blocks.txt</code> stay in validation forever, so scores across versions stay comparable.</p>
+<p>A keeper is copied from <code>runs/detect/…/best.pt</code> to <code>models/otter_vN.pt</code>. Every script loads models by that name, so promotion is the step that makes a model real.</p>
+</div>
+<div><h3>Dataset growth</h3><div class="bars" id="dsBars"></div><p class="small mut">Images per export, train plus validation. dataset_v4: 2,070 otter boxes, 1,903 empty frames.</p></div>
+</div>
+</div>
+</div></section>
+
+<section class="band sea" id="decisions"><div class="wrap">
+<h2>Every decision, and why</h2>
+<p class="lede">Gathered from the code, commit history and the project's own docs. Filter by stage or search.</p>
+<div class="row" style="margin-top:14px" id="dFilt" role="group" aria-label="Stage"></div>
+<div style="margin-top:10px;max-width:520px"><input type="search" id="dSearch" placeholder="Search decisions" aria-label="Search decisions"></div>
+<p class="small mut" id="dCount" style="margin-top:10px"></p>
+<div class="dlist" id="dList"></div>
+</div></section>
+
+<section class="band" id="future"><div class="wrap">
+<h2>Where this is going: from finding otters to understanding their behavior</h2>
+<p class="lede">The end goal is to detect, classify and log otter behavior, then combine those logs with aquarium, weather and water-quality data to see what conclusions can be drawn and how the systems in place can be improved. The project will end in a research paper on how these technologies can advance animal care once a standard pipeline is in place.</p>
+<div class="road" id="road"></div>
+<div class="grid2" style="margin-top:28px">
+<div><h3>Data to bring together</h3><ul class="gaps" id="fSources"></ul></div>
+<div><h3>What the research aims to answer</h3><ul class="gaps" id="fAims"></ul></div>
+</div>
+<h3 style="margin-top:36px">Next up for detection</h3>
+<p class="mut">v4n finds about half the labeled otters in held-out frames. Every later stage depends on finding the otter first, so these steps come before behavior work.</p>
+<div class="dlist" id="fNext"></div>
+<h3 style="margin-top:32px">Later</h3>
+<div class="dlist" id="fLater"></div>
+<h3 style="margin-top:32px">Housekeeping</h3>
+<ul class="gaps" id="fHouse"></ul>
+</div></section>
+
+<footer class="band sea"><div class="wrap">
+<p>Footage: the Monterey Bay Aquarium's public sea otter live cam on YouTube. Seed dataset: <a href="https://universe.roboflow.com/desiree-torres/sea-otters-dslyz-kperf">sea-otters-dslyz-kperf on Roboflow Universe</a>, 347 images, CC BY 4.0. Models: Ultralytics YOLO (yolo26n and yolo26s bases).</p>
+<p class="mut">Scores on this page were computed on December 17, 2026 from the repository's <code>models/</code> folder and <code>public-labeling/dataset_v4/valid</code>.</p>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=['v1','v2','v3','v4','v4n'];
+const col=m=>`var(--${m})`;
+const store={get(k,d){try{const v=localStorage.getItem('otter.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('otter.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- static content ---------- */
+const LINEAGE=[
+{m:'v1',from:'yolo26n, pretrained',data:'347 Roboflow images, 100 epochs',size:'640',note:'Aggressive: high recall, many false alarms. On a 272-frame July clip it drew 388 boxes.'},
+{m:'v2',from:'otter_v1, fine-tuned',data:'937 frames from the first crowd export, 50 epochs',size:'640',note:'Conservative: July human review gave precision 0.89, recall 0.51 — missing otters in the water.'},
+{m:'v3',from:'otter_v2, fine-tuned',data:'dataset_v3: 1,689 volunteer frames',size:'640',note:'First model trained on the volunteers’ November labels. 50 epochs at lr0 0.0001.'},
+{m:'v4',from:'yolo26s, pretrained',data:'dataset_v4: 3,449 frames',size:'864',note:'Larger model at native resolution, with stream-style augmentation. Highest precision.'},
+{m:'v4n',from:'otter_v3, fine-tuned',data:'dataset_v4: 3,449 frames',size:'864',note:'The small model on the same data: as accurate as v4 at a quarter of the file size (5.4 MB vs 20 MB).'}];
+
+const STAGES={rec:'Recording',data:'Data & labeling',vol:'Volunteers',eval:'Evaluation',route:'Auto-labeling',train:'Training',eng:'Engineering'};
+const D=[
+['rec','Jul 2026','Record the aquarium’s public otter cam','A model only improves on the footage it will actually see: otters belly-up, diving, half-submerged, behind kelp. The live cam is that footage.','ec2-recorder/'],
+['rec','Jul 20','Detect motion with MOG2, not YOLO','Running the detector on every frame of a 12-hour stream needs a GPU. Background subtraction runs on 2 CPU cores beside decode and encode.','motion_recorder.py'],
+['rec','Jul 20','Turn off shadow detection; require 1.2% of the frame to change','Water ripples are the enemy on a water cam. MOG2 learns constant ripple as background in a few seconds and the area threshold drops the rest. Raise it first if ripple clips appear.','MOTION_AREA_FRAC'],
+['rec','Jul 20','Keep 3 seconds of pre-roll','A clip should not begin mid-action; the buffered frames are written first.','PREROLL_SECONDS'],
+['rec','Jul 20','15-second tail, 10-minute cap','An otter pausing for four seconds should not produce two clips. Longer tail means fewer, longer, more useful clips; the cap stops one event becoming a giant file.','TAIL_SECONDS'],
+['rec','Jul 20','t3.small at 720p, 10 fps, T3 unlimited','720p idle watching fits the baseline; unlimited mode means a credit crunch costs cents instead of throttling the recorder. Drop to 480p if CPU stays pinned.','otter-recorder.service'],
+['rec','Jul 20','The instance is the schedule','The recorder is an enabled systemd service, and EventBridge Scheduler starts the instance at 6:55 and stops it at 7:05 Pacific. Halves the bill and lets CPU credits recharge overnight; time-zone aware, so daylight saving needs no fix.','EventBridge'],
+['rec','Jul 23','Encode H.264 through a second ffmpeg','Clearer and smaller than OpenCV’s mp4v, and plays in browsers and QuickTime (yuv420p).','motion_recorder.py'],
+['rec','Jul 23','Name clips in Pacific time, date-partitioned keys','otters-YYYY-MM-DD-HHMM.mp4 under clips/YYYY/MM/DD/, so key and name always agree and --since filters by prefix. Same-minute clips get -2, -3.','S3 layout'],
+['rec','Jul 23','Use browser cookies on EC2','YouTube puts a bot check in front of datacenter IPs. A cookies.txt from a logged-in browser gets past it; not needed from home.','COOKIES_FILE'],
+['rec','Jul 20','Assume stream URLs expire','They do, after minutes. When ffmpeg dies the script re-resolves the URL, restarts, resets the background model and discards the half-written clip.','motion_recorder.py'],
+['rec','Nov 13','Give up after 30 seconds of silence','A stalled connection used to block the read forever, so the recorder hung silently. -rw_timeout makes ffmpeg exit and the main loop reconnects.','-rw_timeout'],
+['rec','Jul 20','Uploads never block recording','Each finished clip uploads on its own thread; a failure is logged, not raised, so a bad minute on S3 cannot take the recorder down.','motion_recorder.py'],
+['rec','Nov 11','Add a Supabase Storage mode','Free tier, no AWS: 480p, 10 fps, CRF 24 measured about 0.5 Mbps, roughly 470 MB for two hours. TARGET_SECONDS counts footage, not wall time. A failed upload keeps the file.','setup_supabase.py'],
+['rec','Nov 11','Also record the full stream in 30-minute chunks','record_full.sh stream-copies with no motion gating, so CPU stays near zero and nothing between motion events is lost. The comparison videos on this page are cut from these chunks.','record_full.sh'],
+['data','Jun 11','Seed with 347 Roboflow images, one class','A labeled starting point for v1: one class, Southern Sea Otter, YOLOv8 format, CC BY 4.0.','preliminary-model/dataset'],
+['data','Jun 13','Build a custom labeling site','React + react-konva canvas, FastAPI backend, Supabase for storage and database, deployed on Vercel. Every stage after this depends on labels people can make from a phone.','labeling-ui/'],
+['data','Jun 13','Serve a random frame from a batch of 50','Always serving the oldest frame would hand concurrent labelers the same picture.','/api/next-image'],
+['data','Jun 13','Touch support and fit-to-device','Labeling has to work on a phone; the image refits on resize and rotation.','App.jsx'],
+['data','Jun 13','Ocean palette for the labeling UI','Retheme to match the aquarium’s look, plus per-box delete.','App.css'],
+['data','Nov 11','Two Supabase projects, bridged by a script','Clips live in one project, labeling frames in another. clips_to_frames.py downloads each new clip, cuts 1 fps JPEGs, uploads them and registers images rows; safe to re-run, --watch keeps going.','clips_to_frames.py'],
+['data','Nov 14','Rank unlabeled frames by how much they would teach','Score each frame by its most uncertain box and by disagreement between v1 and v2, and cap frames per clip so near-duplicates don’t crowd the top. v2 alone is confidently wrong on many frames where it sees nothing.','rank_unlabeled.py'],
+['data','Dec','Review label/model disagreements and fix in place','Finds frames where a volunteer label and the model disagree (empty but otter, box mismatch, missed, extra), so labeling mistakes get fixed before the next export.','label_review.py'],
+['vol','Nov 11','Volunteer accounts with credit per label','Supabase Auth sign-up; every label is credited, volunteers see their count, hours and rank, and the admin exports a CSV for signing off service hours.','volunteer_schema.sql'],
+['vol','Nov 11','The browser never touches the tables','The publishable key is used for sign-in only. FastAPI verifies the token and does all reads and writes with the service key; RLS is on with no policies.','main.py'],
+['vol','Nov 11','Claim images atomically on submit','If two people label the same frame, only the first gets credit; the second simply gets the next image.','/api/submit-label'],
+['vol','Nov 11','Leaderboard shows first name and last initial','Full names and emails are visible to the admin only.','/api/leaderboard'],
+['vol','Nov 11','Admin corrections edit in place','The volunteer keeps the credit for a label an admin fixes.','Admin.jsx'],
+['vol','Nov 12','350 pictures = 1 service hour','Hours are earned by pictures labeled, not time on the site; partial hours count (175 = 0.5). Replaced the earlier rule of on-screen time capped at 2 minutes per image.','PICTURES_PER_HOUR'],
+['eval','Aug 5','Keep evaluation and labeling in separate tables','If a model’s predictions fed the training set, the next model would inherit its blind spots with extra confidence. The separation is the guardrail.','eval_schema.sql'],
+['eval','Aug 5','Record counts, derive the verdict','Reviewers count correct boxes and missed otters; correct, missed, false alarm, correctly empty or mixed is computed on the server, so a two-otter frame is never forced into one label.','review.html'],
+['eval','Aug 5','Score boxes, not frames','TP, FP and FN are summed over boxes, so a frame with one otter found and one missed counts toward both precision and recall.','/api/eval/stats'],
+['eval','Aug 5','Keep reviewers’ correction boxes','They are, by definition, exactly what the current model gets wrong: the most valuable labels in the system.','corrected_boxes'],
+['eval','Aug 5','An offline page to compare two models on one clip','clip_review.html reads a manifest and JPEG folders and saves scores to localStorage: nothing to deploy. Press x to hide boxes and judge the frame without the model’s opinion.','clip_review.html'],
+['eval','Aug 5','Score every 5th frame','At 10–15 fps adjacent frames are nearly identical; scoring all of them multiplies work without adding information.','clip_review.html'],
+['eval','Aug 5','Match thresholds when comparing models','A 0.25 run against a 0.40 run measures the thresholds, not the models. clip_predict.py decodes with cv2 like clip-test.py, because re-encoded JPEGs pushed a 0.44 box under 0.4.','clip_predict.py'],
+['eval','Dec 13','Compare every model on one clip at its own image size','compare_clip.py renders a grid video plus a per-frame CSV; models differ only by model, and frames inside validation blocks are flagged as a fair test.','compare_clip.py'],
+['route','Jul 20','Three confidence bands: 0.60 and 0.25','Above 0.60 is nearly free training data; 0.25–0.60 is exactly what deserves a person, who corrects rather than draws; below is dropped.','pipeline.py'],
+['route','Jul 20','Keep 5% of empty frames','An empty label file is a valid YOLO sample and teaches the model what a kelp shadow isn’t, which cuts false alarms.','NEGATIVE_SAMPLE'],
+['route','Jul 20','Free disk as it goes','Frames and downloads are deleted right after processing, so a whole-bucket run doesn’t need whole-bucket disk.','pipeline.py'],
+['route','Jul 20','Every stage runs alone','No S3: the recorder keeps clips locally. No Supabase: the pipeline still builds a dataset. --dry-run, --local and --limit rehearse every step small.','Conventions'],
+['train','Nov 14','Split by 10-minute block, never by frame','Frames from one clip are near-duplicates and minutes-apart clips share light and otters, so a frame shuffle leaks and inflates mAP.','export_dataset.py'],
+['train','Nov 14','Pin validation blocks forever','Six blocks across the Nov 11 afternoon and Nov 12 (≈24% of frames). A block never changes sides, so the validation set only grows and scores stay comparable.','val_blocks.txt'],
+['train','Jun 15','v2: fine-tune v1 on the first crowd labels','50 epochs on 937 frames exported from the labeling site. The result traded recall for precision: fewer false alarms, more missed otters.','models/otter_v2.pt'],
+['train','Nov 14','v3: fine-tune v2 with a low learning rate','lr0 0.0001 adapts the model to the new footage without discarding what it knew.','runs/detect/v3'],
+['train','Dec 13','v4: a larger model at native resolution','yolo26s from pretrained weights at imgsz 864, because the frames are 854×480 and shrinking to 640 loses small, distant otters. Batch 8: batch 16 used ~15 GB and swapped on an 18 GB Mac.','train-mac.py'],
+['train','Dec 13','Augment toward the stream','No vertical flips (otters are never upside-down); grayscale for fog and dusk; JPEG compression for YouTube artifacts; blur, noise, CLAHE; wider brightness and zoom ranges.','train-mac.py'],
+['train','Dec 14','v4n: the small model on the same data','Fine-tunes v3 on dataset_v4 to see if a nano model keeps up. It does: best F1 0.52 against v4’s 0.51 on the held-out set.','runs/detect/v4n'],
+['train','Dec 13','Stop early after 20 flat epochs','patience 20 ends a run whose validation mAP has stopped improving; v4n stopped at epoch 61.','train-mac.py'],
+['train','Jul 2026','Promote models by copying to models/','Nothing points into runs/; every script loads models/otter_vN.pt by name.','models/'],
+['eng','Jun 13','Vercel serves both frontend and API','Vite build for the UI, FastAPI as a Python function behind /api; training data and node_modules are excluded from the function.','vercel.json'],
+['eng','Nov 14','Back off when Supabase answers 429','The exporter retries with exponential backoff instead of skipping frames.','export_dataset.py'],
+['eng','Jun 13','Force LF line endings','A CRLF round-trip once showed ~300 files as modified.','.gitattributes'],
+['eng','Jun 11','Keep weights and video out of git','*.pt, *.mp4, runs/ and cookies.txt are ignored, so a clone has no weights; the seed dataset is the exception.','.gitignore']];
+
+const ROAD=[
+['Now','Detect','Find every otter in every frame. Five models so far; v4n is the best at F1 0.52.',1],
+['Next','Classify behavior','Label what each otter is doing, then train a model to recognize those behaviors.'],
+['Then','Log','Record each detected behavior with its time, so the cam becomes a running behavior record.'],
+['Then','Combine data','Line the behavior log up with real-time cam data, the aquarium\u2019s visitor numbers, weather, water quality and people\u2019s behavior observations.'],
+['Finally','Analyze and publish','Draw conclusions, find ways to improve the systems in place, and write the research paper.']];
+const SOURCES=['Real-time data from the otter cam','Visitor numbers from the aquarium','Weather data','Water quality data','Otter behavior classified by people'];
+const AIMS=['What conclusions can be drawn when automatic behavior logs are combined with these data sources?','How can the systems already in place be improved?','How can these technologies advance animal care once there is a standard pipeline in place?'];
+const FUTURE={next:[
+['Fix volunteer labels where the model disagrees','Work through label_review.py\u2019s queues (empty but otter, box mismatch, missed, extra) and fix labels in place, so the next export trains on cleaner boxes.','label_review.py'],
+['Export dataset_v5 and train v5','Export the corrected labels with export_dataset.py --out dataset_v5, keep val_blocks.txt unchanged so v5\u2019s scores compare directly with v4 and v4n, and train v5.','label_review.py'],
+['Record and label more varied footage','dataset_v4 covers three November days. The December clips already show a new camera angle and hard morning shadows. More days, times of day and tides should matter more than more frames from the same afternoons.','PIPELINE.md'],
+['Raise recall on otters in the water','Swimming and half-submerged otters in dark water are the most common miss, from v2\u2019s July review through v4n now. Label more of them and check recall on them on its own.','This evaluation']],
+later:[
+['Keep a separate test set','Validation blocks currently both pick the best checkpoint and report the final score. A set of blocks that no run ever looks at would make the reported numbers fully independent.','PIPELINE.md'],
+['Make the benchmark a script','The held-out scoring on this page (IoU \u2265 0.5 against volunteer boxes, at every threshold) was run by hand. One command that scores any model in models/ would make every new version comparable.','PIPELINE.md'],
+['Turn reviewer corrections into training data','eval_feedback.corrected_boxes holds the otters a model missed, drawn by a person. No exporter turns them into training labels yet.','PIPELINE.md'],
+['Pre-fill boxes for volunteers','pipeline.py already saves model boxes as labeled_by \u201cauto\u201d, but the labeling UI doesn\u2019t load them, so volunteers still draw every box. Loading them would turn drawing into checking.','PIPELINE.md'],
+['Possibly move frame storage to S3','Only the upload step and image URLs would change, because the database stores paths.','public-labeling/README.md']],
+house:['Fix the stale paths in preliminary-model/dataset/data.yaml.','Complete the requirements files (boto3, requests, Pillow, uvicorn are missing).','Remove hardcoded paths from upload_frames.py and yolo-test.py, and read the Supabase URL from the environment in the labeling UI.','Make upload_frames.py and upload_to_db.py agree on the storage prefix.','Have pipeline.py load the Supabase settings in auto-labeling mode, not only --eval.']};
+
+/* ---------- data-driven ---------- */
+fetch('data.json').then(r=>r.json()).then(boot).catch(e=>{$('pgCap').textContent='Could not load the model data ('+e.message+').'});
+renderStatic();
+
+function renderStatic(){
+  $('lineage').innerHTML=LINEAGE.map(l=>`<div class="card"><h3><i style="background:${col(l.m)}"></i>${l.m}</h3><dl class="kv"><dt>Start</dt><dd>${l.from}</dd><dt>Data</dt><dd>${l.data}</dd><dt>Image</dt><dd>${l.size} px</dd></dl><p class="small" style="margin-top:10px">${l.note}</p></div>`).join('');
+  const fcard=([t,d,src])=>`<article class="dec"><div class="meta"><span>Source: ${src}</span></div><h3>${t}</h3><p class="why">${d}</p></article>`;
+  $('road').innerHTML=ROAD.map(([w,t,d,now])=>`<div class="${now?'now':''}"><small>${w}</small><h3>${t}</h3><p>${d}</p></div>`).join('');
+  $('fSources').innerHTML=SOURCES.map(x=>`<li>${x}</li>`).join('');
+  $('fAims').innerHTML=AIMS.map(x=>`<li>${x}</li>`).join('');
+  $('fNext').innerHTML=FUTURE.next.map(fcard).join('');
+  $('fLater').innerHTML=FUTURE.later.map(fcard).join('');
+  $('fHouse').innerHTML=FUTURE.house.map(h=>`<li>${h}</li>`).join('');
+  // decisions
+  let stage=store.get('dstage','all');
+  const keys=['all',...Object.keys(STAGES)];
+  const drawF=()=>{$('dFilt').innerHTML=keys.map(k=>`<button class="chip" data-k="${k}" aria-pressed="${k===stage}">${k==='all'?'All':STAGES[k]} <span class="mut">${k==='all'?D.length:D.filter(d=>d[0]===k).length}</span></button>`).join('')};
+  const drawD=()=>{const q=$('dSearch').value.trim().toLowerCase();
+    const rows=D.filter(d=>(stage==='all'||d[0]===stage)&&(!q||d.join(' ').toLowerCase().includes(q)));
+    $('dCount').textContent=`${rows.length} of ${D.length} decisions`;
+    $('dList').innerHTML=rows.map(d=>`<article class="dec"><div class="meta"><span>${STAGES[d[0]]}</span><span>${d[1]}</span><code>${esc(d[4])}</code></div><h3>${esc(d[2])}</h3><p class="why">${esc(d[3])}</p></article>`).join('')||'<p>No decisions match.</p>'};
+  $('dFilt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stage=b.dataset.k;store.set('dstage',stage);drawF();drawD()});
+  $('dSearch').addEventListener('input',drawD);
+  drawF();drawD();
+  addEventListener('claude:export',e=>e.detail.setRows('#dList',D.map(d=>({Stage:STAGES[d[0]],Date:d[1],Decision:d[2],Why:d[3],Where:d[4]}))));
+  // eval gallery
+  const EV=[['correct','00018'],['correct','00025'],['correct','00032'],['missed','00001'],['missed','00008'],['missed','00016'],['mixed','00007','1527'],['mixed','00036','1527'],['correctly_empty','00013']];
+  const VN={all:'All',correct:'Correct',missed:'Missed',mixed:'Mixed',correctly_empty:'Correctly empty'};
+  let ev='all',evm='v2';
+  const drawE=()=>{$('evFilt').innerHTML=Object.keys(VN).map(k=>`<button class="chip" data-k="${k}" aria-pressed="${k===ev}">${VN[k]}</button>`).join('');
+    $('evModel').textContent=evm==='v2'?'Showing v2 — switch to v1':'Showing v1 — switch to v2';$('evModel').setAttribute('aria-pressed',evm==='v1');
+    $('evGal').innerHTML=EV.filter(x=>ev==='all'||x[0]===ev).map(([v,n,c])=>`<figure><img loading="lazy" src="media/eval/${v}-otters-2026-07-23-${c||'1517'}_${n}-${evm}.jpg" alt="${VN[v]} frame, ${evm}"><figcaption>v2's verdict: ${VN[v]}</figcaption></figure>`).join('')};
+  $('evFilt').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ev=b.dataset.k;drawE()}});
+  $('evModel').addEventListener('click',()=>{evm=evm==='v2'?'v1':'v2';drawE()});
+  drawE();
+  // pipeline tabs
+  const P=[['rec','Record','clips from the cam'],['route','Auto-label','route by confidence'],['label','Label','volunteers draw boxes'],['eval','Evaluate','people score models'],['train','Train','split, fit, promote']];
+  let ps=store.get('stage','rec');if(!P.some(p=>p[0]===ps))ps='rec';
+  const drawP=()=>{$('pipe').innerHTML=P.map(([k,t,s])=>`<button class="chip" data-k="${k}" aria-pressed="${k===ps}">${t}<small>${s}</small></button>`).join('');P.forEach(([k])=>$('p-'+k).hidden=k!==ps);if(ps==='rec')drawSim()};
+  $('pipe').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ps=b.dataset.k;store.set('stage',ps);drawP()}});
+  drawP();
+  // run images
+  const RUNS=['v3','v4','v4n'];let run='v4';
+  const drawR=()=>{$('runTabs').innerHTML=RUNS.map(r=>`<button class="chip" data-k="${r}" aria-pressed="${r===run}"><i style="background:${col(r)}"></i>${r}</button>`).join('');
+    $('cmpA').src=`media/${run}-val_batch0_labels.jpg`;$('cmpB').src=`media/${run}-val_batch0_pred.jpg`;
+    $('runGal').innerHTML=[['results','Loss and metrics per epoch'],['BoxPR_curve','Precision–recall curve'],['BoxF1_curve','F1 against confidence'],['confusion_matrix_normalized','Confusion matrix']].map(([f,c])=>`<figure><img loading="lazy" src="media/${run}-${f}.jpg" alt="${run} ${c}" style="background:#fff;border-radius:8px"><figcaption>${c}</figcaption></figure>`).join('')};
+  $('runTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){run=b.dataset.k;drawR()}});
+  $('cmpR').addEventListener('input',e=>{$('cmpB').style.clipPath=`inset(0 0 0 ${e.target.value}%)`});
+  drawR();
+  // recorder simulator
+  ['simA','simP','simT'].forEach(id=>$(id).addEventListener('input',drawSim));
+  new ResizeObserver(drawSim).observe($('sim'));
+  // dataset bars set later by boot (needs data)
+}
+
+function drawSim(){
+  const svg=$('sim'),w=svg.clientWidth,h=170;if(!w)return;
+  const A=+$('simA').value,pre=+$('simP').value,tail=+$('simT').value;
+  $('sA').textContent=A.toFixed(1)+'%';$('sP').textContent=pre+' s';$('sT').textContent=tail+' s';
+  const N=300,sig=[];let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  const ev=[[30,22,2.6],[61,4,1.8],[70,9,2.2],[140,6,1.5],[175,40,3.1],[226,5,1.35],[262,14,2.4]];
+  for(let t=0;t<N;t++){let v=0.35+0.35*rnd()+0.15*Math.sin(t/7);for(const[a,d,p]of ev)if(t>=a&&t<a+d)v=Math.max(v,p*(0.75+0.4*rnd()));sig.push(v)}
+  const clips=[];let rec=null,quiet=0;
+  for(let t=0;t<N;t++){const m=sig[t]>A;
+    if(!rec){if(m){rec=[Math.max(0,t-pre),t];quiet=0}}
+    else{quiet=m?0:quiet+1;rec[1]=t;if(quiet>tail){clips.push(rec);rec=null}}}
+  if(rec)clips.push(rec);
+  const ymax=3.6,x=t=>t/N*w,y=v=>h-28-(v/ymax)*(h-40);
+  const path=sig.map((v,t)=>(t?'L':'M')+x(t).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  const total=clips.reduce((a,c)=>a+c[1]-c[0]+1,0);
+  svg.innerHTML=clips.map(c=>`<rect x="${x(c[0])}" y="4" width="${Math.max(2,x(c[1])-x(c[0]))}" height="${h-32}" fill="var(--acc)" opacity=".18"/>`).join('')
+   +`<line x1="0" x2="${w}" y1="${y(A)}" y2="${y(A)}" stroke="var(--v1)" stroke-dasharray="5 4"/>`
+   +`<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`
+   +`<text x="4" y="${y(A)-6}" fill="var(--v1)" style="fill:var(--v1)">threshold</text>`
+   +`<text x="0" y="${h-6}">0:00</text><text x="${w}" y="${h-6}" text-anchor="end">5:00</text>`;
+  $('simOut').innerHTML=`<b>${clips.length}</b> clip${clips.length===1?'':'s'} · <b>${total}</b> s recorded of 300 s`;
+}
+
+function boot(data){
+  const pg=data.pg,F=pg.frames,TH=pg.thresholds;
+  /* hero figures */
+  const f1=m=>Math.max(...pg.curves[m].map(([a,b,c])=>2*a/(2*a+b+c)));
+  $('figs').innerHTML=[[`${f1('v2').toFixed(2)} → ${f1('v4n').toFixed(2)}`,'best F1 on held-out frames, v2 to v4n'],['3,449','volunteer-labeled frames in dataset_v4'],['5','model generations, v1 to v4n'],['13,963','unlabeled frames ranked for labeling']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+  $('nGt').textContent=pg.n_gt;$('nFr').textContent=pg.n_frames;
+
+  /* shared state */
+  let conf=store.get('conf',0.25),sel=store.get('sel',['v4n']),gt=store.get('gt',true),fi=Math.min(store.get('fi',0),F.length-1),metric='f1';
+  if(!Array.isArray(sel)||!sel.every(m=>M.includes(m)))sel=['v4n'];
+  const iou=(a,b)=>{const ix=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])),i=ix*iy,u=(a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i;return u>0?i/u:0};
+  const match=(g,p)=>{p=[...p].sort((a,b)=>b[4]-a[4]);const used=new Set();let tp=0;for(const q of p){let best=.5,bj=-1;g.forEach((h,j)=>{if(!used.has(j)){const v=iou(q,h);if(v>=best){best=v;bj=j}}});if(bj>=0){used.add(bj);tp++}}return[tp,p.length-tp,g.length-tp]};
+  const box=(b,cls,c,label)=>`<div class="bx ${cls}${b[1]<.07?' top':''}" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%;${c?`border-color:${c}`:''}"><span style="${c?`background:${c}`:''}">${label}</span></div>`;
+
+  $('pgModels').innerHTML=M.map(m=>`<button class="chip" data-m="${m}"><i style="background:${col(m)}"></i>${m}</button>`).join('');
+  $('thumbs').innerHTML=F.map((f,i)=>`<button data-i="${i}" aria-label="Frame ${i+1}"><img loading="lazy" src="media/val/${esc(f.f)}.jpg" alt=""></button>`).join('');
+
+  function drawPG(){
+    const f=F[fi];
+    $('pgImg').src=`media/val/${f.f}.jpg`;
+    [...$('pgModels').children].forEach(b=>b.setAttribute('aria-pressed',sel.includes(b.dataset.m)));
+    $('gtBtn').setAttribute('aria-pressed',gt);
+    $('confV').textContent=conf.toFixed(2);$('confV2').textContent=conf.toFixed(2);$('conf').value=conf;$('conf2').value=conf;
+    let h='';
+    if(gt)h+=f.gt.map(b=>box(b,'gt','','label')).join('');
+    for(const m of sel)h+=f.p[m].filter(b=>b[4]>=conf).map(b=>box(b,'',col(m),`${m} ${b[4].toFixed(2)}`)).join('');
+    [...$('pgStage').querySelectorAll('.bx')].forEach(n=>n.remove());
+    $('pgStage').insertAdjacentHTML('beforeend',h);
+    $('pgTally').innerHTML=sel.map(m=>{const[tp,fp,fn]=match(f.gt,f.p[m].filter(b=>b[4]>=conf));return `<div><b style="color:${col(m)}">${m}</b> · ${tp} found · ${fp} false · ${fn} missed</div>`}).join('');
+    [...$('thumbs').children].forEach((b,i)=>b.setAttribute('aria-current',i===fi));
+    const clip=f.f.replace(/^otters-/,'').replace(/_\d+$/,'');
+    $('pgCap').textContent=`Frame ${fi+1} of ${F.length} · ${clip} · ${f.gt.length?f.gt.length+' labeled otter'+(f.gt.length>1?'s':''):'no otters labeled'} · held-out validation frames, never trained on. Use ← → keys.`;
+    store.set('fi',fi);store.set('sel',sel);store.set('gt',gt);store.set('conf',conf);
+  }
+  $('pgModels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;sel=sel.includes(m)?sel.filter(x=>x!==m):[...sel,m];drawPG()});
+  $('gtBtn').addEventListener('click',()=>{gt=!gt;drawPG()});
+  const go=d=>{fi=(fi+d+F.length)%F.length;drawPG();$('thumbs').children[fi].scrollIntoView({block:'nearest',inline:'nearest'})};
+  $('prev').addEventListener('click',()=>go(-1));$('next').addEventListener('click',()=>go(1));
+  $('thumbs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){fi=+b.dataset.i;drawPG()}});
+  addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;const r=$('pgStage').getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+  const setConf=v=>{conf=Math.round(+v*100)/100;drawPG();drawScores()};
+  $('conf').addEventListener('input',e=>setConf(e.target.value));$('conf2').addEventListener('input',e=>setConf(e.target.value));
+
+  /* scores */
+  const MET={f1:'F1',p:'Precision',r:'Recall'};
+  $('metricTabs').innerHTML=Object.keys(MET).map(k=>`<button class="chip" data-k="${k}">${MET[k]}</button>`).join('');
+  $('metricTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){metric=b.dataset.k;drawScores()}});
+  const at=(m,t)=>{const i=Math.max(0,TH.findIndex(x=>Math.abs(x-t)<1e-6));const[a,b,c]=pg.curves[m][i<0?0:i];return{p:a+b?a/(a+b):0,r:a/(a+c),f1:2*a/(2*a+b+c),tp:a,fp:b,fn:c}};
+  function drawScores(){
+    [...$('metricTabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===metric));
+    $('scoreBars').innerHTML=M.map(m=>{const s=at(m,conf);return `<div class="bar" title="${s.tp} found, ${s.fp} false alarms, ${s.fn} missed"><span>${m}</span><span class="t"><i style="width:${s[metric]*100}%;background:${col(m)}"></i></span><b>${s[metric].toFixed(2)}</b></div>`}).join('');
+    const s4=at('v4n',conf);
+    $('bestF1').textContent=`At ${conf.toFixed(2)}, v4n finds ${s4.tp} of ${pg.n_gt} labeled otters with ${s4.fp} false alarms. Best F1: `+M.map(m=>{const c=pg.curves[m].map(([a,b,d])=>2*a/(2*a+b+d));const k=c.indexOf(Math.max(...c));return `${m} ${c[k].toFixed(2)} @ ${TH[k].toFixed(2)}`}).join(' · ')+'.';
+    drawPR();
+  }
+  function drawPR(){
+    const svg=$('prChart'),w=svg.clientWidth,h=320;if(!w)return;
+    const L=44,B=34,x=v=>L+v*(w-L-10),y=v=>h-B-v*(h-B-10);
+    let g='';
+    for(const v of[0,.25,.5,.75,1])g+=`<line x1="${x(0)}" x2="${x(1)}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text><text x="${x(v)}" y="${h-B+18}" text-anchor="middle">${v}</text>`;
+    g+=`<text x="${x(.5)}" y="${h-2}" text-anchor="middle">recall</text><text x="12" y="${y(.5)}" transform="rotate(-90 12 ${y(.5)})" text-anchor="middle">precision</text>`;
+    for(const m of M){const pts=TH.map(t=>at(m,t)).filter(s=>s.tp+s.fp>0);
+      g+=`<path d="${pts.map((s,i)=>(i?'L':'M')+x(s.r).toFixed(1)+' '+y(s.p).toFixed(1)).join('')}" fill="none" stroke="${col(m)}" stroke-width="2.5"/>`;
+      const s=at(m,conf);if(s.tp+s.fp>0)g+=`<circle cx="${x(s.r)}" cy="${y(s.p)}" r="6" fill="${col(m)}" stroke="var(--bg)" stroke-width="2"/>`;
+      const e=pts[0];if(e)g+=`<text x="${Math.min(x(e.r)+8,w-30)}" y="${y(e.p)+4}" style="fill:${col(m)};font-weight:600">${m}</text>`}
+    svg.innerHTML=g;
+  }
+  new ResizeObserver(drawPR).observe($('prChart'));
+
+  /* video bars */
+  const bars=(el,vals,max,fmt)=>{$(el).innerHTML=M.map(m=>`<div class="bar"><span>${m}</span><span class="t"><i style="width:${vals[m]/max*100}%;background:${col(m)}"></i></span><b>${fmt(vals[m])}</b></div>`).join('')};
+  $('decN').textContent=data.dec.n;
+  bars('decBars',Object.fromEntries(M.map(m=>[m,data.dec[m].withbox])),100,v=>v+'%');
+  bars('novBars',data.nov30,Math.max(...M.map(m=>data.nov30[m])),v=>v);
+  $('v1tot').textContent=data.timeline.totals.v1.toLocaleString()+' boxes';$('v2tot').textContent=data.timeline.totals.v2.toLocaleString();
+
+  /* 30-min timeline */
+  let tsel=store.get('tsel',M);if(!Array.isArray(tsel))tsel=M;
+  $('tlModels').innerHTML=M.map(m=>`<button class="chip" data-m="${m}"><i style="background:${col(m)}"></i>${m}</button>`).join('');
+  $('tlModels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;tsel=tsel.includes(m)?tsel.filter(x=>x!==m):[...tsel,m];store.set('tsel',tsel);drawTL()});
+  function drawTL(){
+    [...$('tlModels').children].forEach(b=>b.setAttribute('aria-pressed',tsel.includes(b.dataset.m)));
+    const svg=$('tlChart'),w=svg.clientWidth,h=240;if(!w)return;
+    const T=data.timeline,n=T.val.length,L=36,B=26,mx=Math.max(1,...tsel.flatMap(m=>T.series[m]));
+    const x=i=>L+i/(n-1)*(w-L-8),y=v=>h-B-v/mx*(h-B-8);
+    let g='';
+    T.val.forEach((v,i)=>{if(v)g+=`<rect x="${x(i)}" y="4" width="${(w-L-8)/(n-1)+.5}" height="${h-B-4}" fill="var(--seaink)" opacity=".06"/>`});
+    g+=`<rect x="${x(52)}" y="4" width="${x(55)-x(52)}" height="${h-B-4}" fill="var(--acc)" opacity=".3"/>`;
+    for(const v of[0,Math.round(mx/2),mx])g+=`<text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+    for(const k of[0,10,20,30])g+=`<text x="${x(Math.min(n-1,k*6))}" y="${h-6}" text-anchor="${k?k===30?'end':'middle':'start'}">${k} min</text>`;
+    for(const m of M.filter(m=>tsel.includes(m)))g+=`<path d="${T.series[m].map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('')}" fill="none" stroke="${col(m)}" stroke-width="2"/>`;
+    svg.innerHTML=g;
+  }
+  new ResizeObserver(drawTL).observe($('tlChart'));
+
+  /* training curves */
+  const TM={m50:'mAP50',m:'mAP50-95',p:'Precision',r:'Recall'};let tm='m50';
+  $('trTabs').innerHTML=Object.keys(TM).map(k=>`<button class="chip" data-k="${k}">${TM[k]}</button>`).join('');
+  $('trTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tm=b.dataset.k;drawTR()}});
+  function drawTR(){
+    [...$('trTabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===tm));
+    const svg=$('trChart'),w=svg.clientWidth,h=240;if(!w)return;
+    const R=data.train,runs=Object.keys(R),n=Math.max(...runs.map(r=>R[r][tm].length)),mx=Math.max(...runs.flatMap(r=>R[r][tm]))*1.1;
+    const L=40,B=26,x=i=>L+i/(n-1)*(w-L-46),y=v=>h-B-v/mx*(h-B-8);
+    let g='';for(const v of[0,mx/2,mx])g+=`<line x1="${L}" x2="${w-46}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`;
+    for(const k of[1,20,40,60,80])if(k<=n)g+=`<text x="${x(k-1)}" y="${h-6}" text-anchor="middle">${k}</text>`;
+    for(const r of runs){const s=R[r][tm];g+=`<path d="${s.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('')}" fill="none" stroke="${col(r)}" stroke-width="2"/><text x="${x(s.length-1)+6}" y="${y(s[s.length-1])+4}" style="fill:${col(r)};font-weight:600">${r}</text>`}
+    svg.innerHTML=g;
+  }
+  new ResizeObserver(drawTR).observe($('trChart'));
+
+  /* routing histogram */
+  const bins=data.route.bins;$('rN').textContent=data.route.n.toLocaleString();
+  const lmax=Math.log10(Math.max(...bins)+1);
+  function drawRoute(){
+    let rv=+$('rRev').value,av=+$('rAuto').value;if(av<=rv){av=Math.min(1,rv+.01);$('rAuto').value=av}
+    $('rRevV').textContent=rv.toFixed(2);$('rAutoV').textContent=av.toFixed(2);
+    const band=i=>i/100>=av?'var(--v4)':i/100>=rv?'var(--acc)':'var(--mut)';
+    $('hist').innerHTML=bins.map((c,i)=>`<i style="height:${Math.log10(c+1)/lmax*100}%;background:${band(i)}" title="${(i/100).toFixed(2)}: ${c}"></i>`).join('');
+    const sum=(a,b)=>bins.slice(Math.round(a*100),Math.round(b*100)).reduce((x,y)=>x+y,0);
+    const e=sum(0,rv),r=sum(rv,av),a=sum(av,1);
+    $('bands3').innerHTML=[['Dropped',e,'var(--mut)',`${Math.round(e*.05).toLocaleString()} kept as negatives`],['To a person',r,'var(--acc)','boxes pre-drawn'],['Auto-accepted',a,'var(--v4)','no human']].map(([t,n,c,s])=>`<div style="border-top:4px solid ${c}"><span class="small mut">${t}</span><b>${n.toLocaleString()}</b><span class="small mut">${s}</span></div>`).join('');
+  }
+  $('rRev').addEventListener('input',drawRoute);$('rAuto').addEventListener('input',drawRoute);drawRoute();
+
+  /* dataset bars */
+  const dmx=Math.max(...data.datasets.map(d=>d.train+d.valid));
+  $('dsBars').innerHTML=data.datasets.map(d=>`<div class="bar" style="grid-template-columns:minmax(0,9em) minmax(0,1fr) 52px"><span>${esc(d.name)}</span><span class="t"><i style="width:${(d.train+d.valid)/dmx*100}%;background:var(--acc)"></i></span><b>${(d.train+d.valid).toLocaleString()}</b></div>`).join('');
+
+  /* labeling demo */
+  const LF=F.filter(f=>f.gt.length>=1&&f.gt.every(b=>(b[2]-b[0])>.05));let li=0,drawn=[],cur=null;
+  const st=$('lbStage');
+  function drawLB(res){
+    const f=LF[li];if($('lbImg').dataset.f!==f.f){$('lbImg').src=`media/val/${f.f}.jpg`;$('lbImg').dataset.f=f.f}
+    let h=drawn.map((b,i)=>box(b,'draw','',res?`you · IoU ${res[i].toFixed(2)}`:`box ${i+1}`)).join('');
+    if(cur)h+=box(cur,'draw','','');
+    if(res)h+=f.gt.map(b=>box(b,'gt','','volunteer')).join('');
+    [...st.querySelectorAll('.bx')].forEach(n=>n.remove());st.insertAdjacentHTML('beforeend',h);
+  }
+  const pt=e=>{const r=st.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+  let p0=null;
+  st.addEventListener('pointerdown',e=>{p0=pt(e);st.setPointerCapture(e.pointerId);$('lbOut').textContent=''});
+  st.addEventListener('pointermove',e=>{if(!p0)return;const p=pt(e);cur=[Math.min(p0[0],p[0]),Math.min(p0[1],p[1]),Math.max(p0[0],p[0]),Math.max(p0[1],p[1])];drawLB()});
+  st.addEventListener('pointerup',()=>{if(cur&&(cur[2]-cur[0])>.01&&(cur[3]-cur[1])>.01)drawn.push(cur);cur=null;p0=null;drawLB()});
+  $('lbUndo').addEventListener('click',()=>{drawn.pop();drawLB();$('lbOut').textContent=''});
+  $('lbNew').addEventListener('click',()=>{li=(li+1)%LF.length;drawn=[];drawLB();$('lbOut').textContent=''});
+  $('lbCheck').addEventListener('click',()=>{const g=LF[li].gt;const res=drawn.map(d=>Math.max(0,...g.map(b=>iou(d,b))));const[tp,fp,fn]=match(g,drawn.map(d=>[...d,1]));
+    drawLB(res);$('lbOut').textContent=drawn.length?`${tp} of ${g.length} otter${g.length>1?'s':''} matched (IoU ≥ 0.5)${fp?`, ${fp} extra box${fp>1?'es':''}`:''}${fn?`, ${fn} missed`:''}. Yellow dashed boxes are the volunteer's label.`:'Draw at least one box first.'});
+  drawLB();
+
+  drawPG();drawScores();drawTL();drawTR();
+}
+}
+</script>
+</body>
+</html>
