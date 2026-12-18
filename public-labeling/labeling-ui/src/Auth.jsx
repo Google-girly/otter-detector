@@ -114,6 +114,7 @@ export default function Auth({ initialMode = "signin", onDone }) {
             <button type="button" onClick={() => switchTo("signin")}>Already have an account? Sign in</button>
           )}
         </div>
+        <a className="auth-about" href="/showcase/">See how the otter detector works →</a>
       </form>
     </div>
   );
