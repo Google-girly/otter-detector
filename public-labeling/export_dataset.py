@@ -29,6 +29,7 @@ import hashlib
 import io
 import re
 import sys
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -149,7 +150,11 @@ def main():
     session = requests.Session()
 
     def write(row):
-        r = session.get(f"{url}/storage/v1/object/public/{FRAMES_BUCKET}/{row['path']}", timeout=60)
+        for attempt in range(8):   # Supabase answers 429 when downloads come too fast: back off and retry
+            r = session.get(f"{url}/storage/v1/object/public/{FRAMES_BUCKET}/{row['path']}", timeout=60)
+            if r.status_code not in (429, 502, 503, 504):
+                break
+            time.sleep(min(2 ** attempt, 30))
         if r.status_code != 200:
             return f"SKIP {row['path']} ({r.status_code})"
         img_w, img_h = Image.open(io.BytesIO(r.content)).size
