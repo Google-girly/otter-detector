@@ -66,6 +66,15 @@ def pinned_val_blocks() -> set[str]:
 
 PINNED_VAL = pinned_val_blocks()
 
+EXCLUDED_FILE = HERE / "excluded_frames.txt"   # night-mode (gray) frames kept for volunteer credit only
+
+
+def excluded_frames() -> set[str]:
+    if not EXCLUDED_FILE.exists():
+        return set()
+    return {ln.strip() for ln in EXCLUDED_FILE.read_text().splitlines()
+            if ln.strip() and not ln.startswith("#")}
+
 
 def split_of(block: str, val_frac: float) -> str:
     if PINNED_VAL:
@@ -135,13 +144,18 @@ def main():
     if not latest:
         sys.exit("Nothing to export.")
 
+    excluded = excluded_frames()
     rows = []
     for img_id, boxes in latest.items():
         path = images[img_id]["storage_path"]
+        if path in excluded:
+            continue
         clip = path.split("/")[0]
         block = block_of(clip)
         rows.append({"path": path, "clip": clip, "block": block,
                      "split": split_of(block, args.val_frac), "boxes": boxes})
+    if excluded:
+        print(f"  skipped {len(latest) - len(rows)} frames listed in {EXCLUDED_FILE.name}")
 
     for split in ("train", "valid"):
         (out / split / "images").mkdir(parents=True, exist_ok=True)
