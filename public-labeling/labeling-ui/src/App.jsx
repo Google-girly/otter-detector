@@ -37,13 +37,16 @@ function Labeler() {
   const [allDone, setAllDone] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [armedFor, setArmedFor] = useState(null); // the boxes array the first Enter was pressed on
   const shownAt = useRef(0); // when the current image appeared, for hours tracking
+  const ready = useRef(false); // true only while an unlabeled picture is on screen
   const areaRef = useRef(null); // the box the image has to fit in
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
 
   const refreshMe = () => api.get("/api/me").then((r) => setMe(r.data)).catch(() => {});
 
   const fetchNextImage = async () => {
+    ready.current = false;
     setBoxes([]);
     setSelectedBox(null);
     setError("");
@@ -66,6 +69,7 @@ function Labeler() {
     img.onload = () => {
       setKonvaImage(img);
       shownAt.current = Date.now();
+      ready.current = true;
     };
   };
 
@@ -156,6 +160,9 @@ function Labeler() {
 
   // Submit boxes (an empty list means "no otters in this frame")
   const submit = async (boxesToSend) => {
+    // Ignore extra presses until the next picture shows, so nobody labels one unseen.
+    if (!ready.current) return;
+    ready.current = false;
     setSubmitting(true);
     try {
       await api.post("/api/submit-label", {
@@ -171,6 +178,7 @@ function Labeler() {
       if (err.response?.status !== 409) {
         setError("That label didn't save. Please try again.");
         setSubmitting(false);
+        ready.current = true;
         return;
       }
     }
@@ -180,6 +188,23 @@ function Labeler() {
 
   const handleSubmit = () => submit(boxes);
   const handleNoOtters = () => submit([]);
+
+  // Enter twice saves and moves on: the drawn boxes, or "no otters" if there are
+  // none. Any change to the boxes (or a new picture) makes a new array, which
+  // cancels the first press.
+  const armed = armedFor === boxes;
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.key !== "Enter" || showProgress || allDone) return;
+      if (e.target.closest?.(".header")) return; // Enter still works on header buttons
+      e.preventDefault(); // don't also click a focused button
+      if (e.repeat || drawing || !ready.current) return;
+      if (armed) submit(boxes);
+      else setArmedFor(boxes);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
 
   const header = (
     <div className="header">
@@ -229,7 +254,7 @@ function Labeler() {
     <div className="app">
       {header}
       <div className="instructions">
-        <p>Drag a box around <b>each otter</b>, then press <b>Submit</b>. Nothing there? Press <b>No otters</b>.</p>
+        <p>Drag a box around <b>each otter</b>, then press <b>Submit</b>. Nothing there? Press <b>No otters</b>. On a keyboard, press <b>Enter twice</b> to do either one.</p>
         <span className="box-count"><span>{boxes.length}</span> {boxes.length === 1 ? "box" : "boxes"}</span>
       </div>
 
@@ -304,10 +329,10 @@ function Labeler() {
         </div>
         <div className="actions-main">
           <button className="btn-no-otters" onClick={handleNoOtters} disabled={submitting || boxes.length > 0}>
-            No otters
+            {armed && !submitting && boxes.length === 0 ? "No otters? Press Enter again" : "No otters"}
           </button>
           <button className="btn-submit" onClick={handleSubmit} disabled={boxes.length === 0 || submitting}>
-            {submitting ? "Saving…" : `Submit${boxes.length ? ` ${boxes.length}` : ""}`}
+            {submitting ? "Saving…" : `Submit${boxes.length ? ` ${boxes.length}` : ""}${armed && boxes.length ? "? Press Enter again" : ""}`}
           </button>
         </div>
       </div>
