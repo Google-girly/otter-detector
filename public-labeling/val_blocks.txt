@@ -10,3 +10,5 @@
 2026-11-11 17:10
 2026-11-12 16:30
 2026-11-12 22:10
+# 2026-12-22: 2026-11-12 22:10 is night-mode (gray) footage, now listed in
+# excluded_frames.txt, so it adds no frames. Kept here so it never moves to train.
