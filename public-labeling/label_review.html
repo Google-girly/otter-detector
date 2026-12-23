@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label review</title>
+<style>
+  :root { --label: #22c55e; --model: #f59e0b; --bg: #0f1115; --panel: #181b22; --text: #e6e8ec; --muted: #8b93a1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 12px 16px; border-bottom: 1px solid #262a33; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { border: 1px solid #343a46; background: transparent; color: var(--text); border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+  .chip.on { background: #2b3342; border-color: #6b7a99; }
+  .chip .n { color: var(--muted); margin-left: 4px; }
+  .legend { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 10px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 16px; }
+  .card { background: var(--panel); border-radius: 8px; overflow: hidden; cursor: pointer; border: 2px solid transparent; }
+  .card:hover { border-color: #3b4250; }
+  .card.done { opacity: .45; }
+  .meta { padding: 6px 8px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { background: #262b35; color: var(--text); border-radius: 4px; padding: 1px 6px; }
+  .frame { position: relative; line-height: 0; }
+  .frame img { width: 100%; display: block; }
+  .frame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #editor { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; z-index: 10; align-items: center; justify-content: center; flex-direction: column; gap: 10px; }
+  #editor.open { display: flex; }
+  #edFrame { position: relative; line-height: 0; width: min(95vw, calc((100vh - 170px) * 854 / 480)); }
+  #edFrame img { width: 100%; user-select: none; -webkit-user-drag: none; }
+  #edFrame svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: 95vw; }
+  .btn { background: #2b3342; color: var(--text); border: 1px solid #3d4657; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  .btn.primary { background: #15803d; border-color: #16a34a; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  kbd { background: #333a47; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  #edInfo { color: var(--muted); font-size: 13px; text-align: center; }
+  .help { color: var(--muted); font-size: 12px; text-align: center; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #15803d; padding: 8px 14px; border-radius: 6px; display: none; z-index: 20; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Label review</h1>
+  <div class="row" id="splitRow"></div>
+  <div class="row" id="catRow" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:6px">
+    <label class="chip"><input type="checkbox" id="hideDone"> hide reviewed</label>
+    <span id="progress" style="color:var(--muted);font-size:13px"></span>
+    <span class="legend"><span class="sw" style="background:var(--label)"></span>volunteer label
+      <span class="sw" style="background:var(--model)"></span>model (dashed, with confidence)</span>
+  </div>
+</header>
+<main id="grid"></main>
+
+<div id="editor">
+  <div id="edInfo"></div>
+  <div id="edFrame"><img id="edImg" alt=""><svg id="edSvg" viewBox="0 0 854 480"></svg></div>
+  <div class="bar">
+    <button class="btn" id="bPrev">← Prev</button>
+    <button class="btn" id="bUseModel">Use model's boxes <kbd>M</kbd></button>
+    <button class="btn" id="bEmpty">No otters <kbd>E</kbd></button>
+    <button class="btn" id="bReset">Reset <kbd>R</kbd></button>
+    <button class="btn" id="bOk">Label is right <kbd>L</kbd></button>
+    <button class="btn primary" id="bSave">Save <kbd>S</kbd></button>
+    <button class="btn" id="bNext">Next →</button>
+    <button class="btn" id="bClose">Close <kbd>Esc</kbd></button>
+  </div>
+  <div class="help">Drag to draw a box · click a green box then <kbd>Delete</kbd> to remove it ·
+    click an orange box to use it (replaces the green boxes it overlaps)</div>
+</div>
+<div id="toast"></div>
+
+<script>
+const W = 854, H = 480;
+const CAT_NAMES = {
+  empty_but_otter: "Label empty, model sees otter",
+  box_mismatch: "Box disagreement",
+  missed: "Label box, model sees nothing",
+  extra: "Model box, no label",
+};
+let items = [], view = [], cur = -1, edit = null, sel = -1, split = "valid", cats = new Set(Object.keys(CAT_NAMES));
+const status = JSON.parse(localStorage.getItem("labelReview") || "{}");
+const saveStatus = () => localStorage.setItem("labelReview", JSON.stringify(status));
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+
+function rect(svg, b, color, opts = {}) {
+  const r = document.createElementNS(SVGNS, "rect");
+  r.setAttribute("x", b[0]); r.setAttribute("y", b[1]);
+  r.setAttribute("width", Math.max(1, b[2] - b[0])); r.setAttribute("height", Math.max(1, b[3] - b[1]));
+  r.setAttribute("fill", opts.fill || "none"); r.setAttribute("stroke", color);
+  r.setAttribute("stroke-width", opts.sw || 3);
+  if (opts.dash) r.setAttribute("stroke-dasharray", "8 5");
+  svg.appendChild(r);
+  if (opts.text) {
+    const t = document.createElementNS(SVGNS, "text");
+    t.setAttribute("x", b[0] + 2); t.setAttribute("y", Math.max(14, b[1] - 4));
+    t.setAttribute("fill", color); t.setAttribute("font-size", "15"); t.setAttribute("font-weight", "700");
+    t.setAttribute("pointer-events", "none");
+    t.textContent = opts.text; svg.appendChild(t);
+  }
+  return r;
+}
+
+function drawBoxes(svg, labels, preds, interactive) {
+  svg.innerHTML = "";
+  preds.forEach((p, i) => {
+    const r = rect(svg, p, "var(--model)", { dash: true, text: p[4].toFixed(2), fill: interactive ? "rgba(0,0,0,0)" : "none" });
+    if (interactive) { r.style.cursor = "pointer"; r.addEventListener("mousedown", (e) => { e.stopPropagation(); useModelBox(i); }); }
+  });
+  labels.forEach((b, i) => {
+    const r = rect(svg, b, i === sel && interactive ? "#ffffff" : "var(--label)", { sw: i === sel && interactive ? 4 : 3, fill: interactive ? "rgba(0,0,0,0)" : "none" });
+    if (interactive) { r.style.cursor = "pointer"; r.addEventListener("mousedown", (e) => { e.stopPropagation(); sel = i; redraw(); }); }
+  });
+}
+
+function countFor(s, c) { return items.filter((it) => (s === "all" || it.split === s) && (!c || it.cats.includes(c))).length; }
+
+function renderFilters() {
+  $("splitRow").innerHTML = "";
+  [["valid", "Validation"], ["train", "Training"], ["all", "All"]].forEach(([k, name]) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (split === k ? " on" : "");
+    b.innerHTML = `${name}<span class="n">${countFor(k)}</span>`;
+    b.onclick = () => { split = k; render(); };
+    $("splitRow").appendChild(b);
+  });
+  $("catRow").innerHTML = "";
+  Object.entries(CAT_NAMES).forEach(([k, name]) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (cats.has(k) ? " on" : "");
+    b.innerHTML = `${name}<span class="n">${countFor(split, k)}</span>`;
+    b.onclick = () => { cats.has(k) ? cats.delete(k) : cats.add(k); render(); };
+    $("catRow").appendChild(b);
+  });
+}
+
+function render() {
+  renderFilters();
+  const hide = $("hideDone").checked;
+  view = items.filter((it) => (split === "all" || it.split === split) && it.cats.some((c) => cats.has(c)) && !(hide && status[it.id]));
+  const done = view.filter((it) => status[it.id]).length;
+  $("progress").textContent = `${view.length} frames · ${done} reviewed`;
+  const grid = $("grid"); grid.innerHTML = "";
+  view.forEach((it, i) => {
+    const card = document.createElement("div");
+    card.className = "card" + (status[it.id] ? " done" : "");
+    card.innerHTML = `<div class="frame"><img loading="lazy" src="/img/${it.split}/${it.name}"><svg viewBox="0 0 ${W} ${H}"></svg></div>
+      <div class="meta">${it.cats.map((c) => `<span class="tag">${CAT_NAMES[c]}</span>`).join("")}
+      <span>${it.labeler || "?"}</span>${status[it.id] ? `<span>✓ ${status[it.id]}</span>` : ""}</div>`;
+    drawBoxes(card.querySelector("svg"), it.labels, it.preds, false);
+    card.onclick = () => open(i);
+    grid.appendChild(card);
+  });
+}
+
+function open(i) {
+  if (i < 0 || i >= view.length) return;
+  cur = i; sel = -1;
+  const it = view[i];
+  edit = it.labels.map((b) => b.slice());
+  $("edImg").src = `/img/${it.split}/${it.name}`;
+  $("edInfo").textContent = `${i + 1} / ${view.length} · ${it.name} · ${it.split} · labeled by ${it.labeler || "?"} · ${it.cats.map((c) => CAT_NAMES[c]).join(", ")}${status[it.id] ? " · ✓ " + status[it.id] : ""}`;
+  $("editor").classList.add("open");
+  redraw();
+}
+function close() { $("editor").classList.remove("open"); render(); }
+function redraw() { drawBoxes($("edSvg"), edit, view[cur].preds, true); }
+
+function iou(a, b) {
+  const x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]), x2 = Math.min(a[2], b[2]), y2 = Math.min(a[3], b[3]);
+  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  const area = (r) => (r[2] - r[0]) * (r[3] - r[1]);
+  return inter / (area(a) + area(b) - inter + 1e-9);
+}
+function useModelBox(i) {
+  const p = view[cur].preds[i].slice(0, 4);
+  edit = edit.filter((b) => iou(b, p) < 0.1); edit.push(p); sel = -1; redraw();
+}
+
+// drawing new boxes
+let drag = null;
+function svgPoint(e) {
+  const r = $("edSvg").getBoundingClientRect();
+  return [Math.min(W, Math.max(0, (e.clientX - r.left) / r.width * W)), Math.min(H, Math.max(0, (e.clientY - r.top) / r.height * H))];
+}
+$("edSvg").addEventListener("mousedown", (e) => { sel = -1; drag = { a: svgPoint(e) }; });
+window.addEventListener("mousemove", (e) => {
+  if (!drag) return;
+  const b = svgPoint(e);
+  drag.box = [Math.min(drag.a[0], b[0]), Math.min(drag.a[1], b[1]), Math.max(drag.a[0], b[0]), Math.max(drag.a[1], b[1])];
+  redraw(); rect($("edSvg"), drag.box, "#ffffff", { sw: 2, dash: true });
+});
+window.addEventListener("mouseup", () => {
+  if (drag && drag.box && drag.box[2] - drag.box[0] > 4 && drag.box[3] - drag.box[1] > 4) edit.push(drag.box.map((v) => Math.round(v * 10) / 10));
+  drag = null; if (cur >= 0 && $("editor").classList.contains("open")) redraw();
+});
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 1400); }
+
+async function save() {
+  const it = view[cur];
+  $("bSave").disabled = true;
+  try {
+    const r = await fetch(`/api/label/${it.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ boxes: edit }) });
+    if (!r.ok) throw new Error(await r.text());
+    it.labels = edit.map((b) => b.slice());
+    status[it.id] = "fixed"; saveStatus();
+    toast(`Saved (${edit.length} box${edit.length === 1 ? "" : "es"})`);
+    open(cur + 1 < view.length ? cur + 1 : cur);
+  } catch (err) { alert("Save failed: " + err.message); }
+  finally { $("bSave").disabled = false; }
+}
+function markOk() { status[view[cur].id] = "label ok"; saveStatus(); open(cur + 1 < view.length ? cur + 1 : cur); }
+
+$("bPrev").onclick = () => open(cur - 1);
+$("bNext").onclick = () => open(cur + 1);
+$("bUseModel").onclick = () => { edit = view[cur].preds.map((p) => p.slice(0, 4)); sel = -1; redraw(); };
+$("bEmpty").onclick = () => { edit = []; sel = -1; redraw(); };
+$("bReset").onclick = () => { edit = view[cur].labels.map((b) => b.slice()); sel = -1; redraw(); };
+$("bOk").onclick = markOk;
+$("bSave").onclick = save;
+$("bClose").onclick = close;
+$("hideDone").onchange = render;
+window.addEventListener("keydown", (e) => {
+  if (!$("editor").classList.contains("open")) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") close();
+  else if (k === "arrowright") open(cur + 1);
+  else if (k === "arrowleft") open(cur - 1);
+  else if ((k === "delete" || k === "backspace") && sel >= 0) { edit.splice(sel, 1); sel = -1; redraw(); e.preventDefault(); }
+  else if (k === "s") save();
+  else if (k === "l") markOk();
+  else if (k === "m") $("bUseModel").click();
+  else if (k === "e") $("bEmpty").click();
+  else if (k === "r") $("bReset").click();
+});
+
+fetch("/api/items").then((r) => r.json()).then((d) => {
+  items = d.items;
+  $("title").textContent = `Label review · ${d.model} @ conf ${d.conf} · ${items.length} flagged frames`;
+  render();
+});
+</script>
+</body>
+</html>
