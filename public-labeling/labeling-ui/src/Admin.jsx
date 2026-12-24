@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { Stage, Layer, Image as KonvaImage, Rect } from "react-konva";
 import axios from "axios";
 import { frameUrl } from "./supabase";
+import Locations from "./Locations";
 import "./Admin.css";
 
 const TOKEN_KEY = "admin_token";
@@ -604,7 +605,7 @@ export default function Admin() {
       <header className="admin-top">
         <div className="brand">🦦 Otter Labeling <span className="brand-tag">Admin</span></div>
         <nav className="tabs">
-          {[["overview", "Overview"], ["photos", "Photos"], ["volunteers", "Volunteers"]].map(([k, label]) => (
+          {[["overview", "Overview"], ["photos", "Photos"], ["locations", "Locations"], ["volunteers", "Volunteers"]].map(([k, label]) => (
             <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
           ))}
         </nav>
@@ -630,6 +631,7 @@ export default function Admin() {
         {tab === "photos" && (
           <Photos volunteers={volunteers ?? []} userFilter={userFilter} setUserFilter={setUserFilter} onChanged={refresh} />
         )}
+        {tab === "locations" && <Locations headers={authHeaders()} onSignedOut={logout} />}
         {tab === "volunteers" && <Volunteers rows={volunteers} onOpen={openVolunteer} />}
       </main>
     </div>

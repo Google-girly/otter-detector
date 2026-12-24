@@ -1,0 +1,19 @@
+/* Locations tab: colors come from the .admin palette in Admin.css. */
+.loc-frame { position: relative; width: fit-content; max-width: 100%; margin: 0 auto 12px; }
+.loc-frame img { display: block; max-width: 100%; max-height: calc(100svh - 270px); min-height: 180px; }
+.loc-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.loc-frame g { cursor: pointer; }
+.loc-frame rect { fill: transparent; stroke: var(--otter); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.loc-frame text { fill: #fff; font-weight: 600; paint-order: stroke; stroke: #001824; stroke-width: .25em; }
+.loc-frame .on rect { stroke: #facc15; stroke-width: 3; }
+.loc-frame .on text { fill: #facc15; }
+
+.loc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.loc-which { color: var(--ink); font-weight: 600; min-width: 100px; }
+.loc-nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.loc kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; opacity: .7; }
+.loc-tag { min-width: 120px; }
+.admin .loc-tag[aria-pressed="true"] { color: #001824; font-weight: 600; }
+.loc-water[aria-pressed="true"] { background: #5cc4f2; border-color: #5cc4f2; }
+.loc-land[aria-pressed="true"] { background: #e6b566; border-color: #e6b566; }
+.loc-underwater[aria-pressed="true"] { background: #a99bf5; border-color: #a99bf5; }

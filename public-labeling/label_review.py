@@ -69,6 +69,16 @@ def iou_matrix(a, b):
     return inter / (area(a)[:, None] + area(b)[None, :] - inter + 1e-9)
 
 
+def keep_locations(old, new):
+    """Copy water/land/underwater tags from the old boxes onto the new boxes they overlap."""
+    M = iou_matrix([norm_box(b) for b in old], [norm_box(b) for b in new])
+    while M.size and M.max() >= 0.5:   # best overlap first, each box used once
+        i, j = np.unravel_index(M.argmax(), M.shape)
+        if old[i].get("locations"):
+            new[j]["locations"] = old[i]["locations"]
+        M[i, :] = M[:, j] = 0
+
+
 def categorize(labels, preds):
     """labels: [[x1,y1,x2,y2]], preds: [[x1,y1,x2,y2,conf]] -> (categories, score)."""
     cats, score = set(), 0.0
@@ -178,6 +188,8 @@ def main():
         # Same write as main.py update_label (the admin page): in place, volunteer keeps credit.
         boxes = [{"x": round(b[0], 1), "y": round(b[1], 1), "width": round(b[2] - b[0], 1),
                   "height": round(b[3] - b[1], 1)} for b in payload["boxes"]]
+        now = sb.table("labels").select("boxes").eq("image_id", image_id).limit(1).execute().data
+        keep_locations(now[0]["boxes"] or [] if now else [], boxes)
         upd = sb.table("labels").update({"boxes": boxes, "has_otter": len(boxes) > 0}) \
             .eq("image_id", image_id).execute()
         if not upd.data:

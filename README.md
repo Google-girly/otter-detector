@@ -98,6 +98,11 @@ Run from `public-labeling/` unless noted.
 6. **Compare** against the older models with `compare_clip.py`, then copy the
    keeper from `runs/detect/vN/weights/best.pt` to `models/otter_vN.pt`.
 
+To tag each otter as water, land and/or underwater, use the **Locations** tab on the
+labeling site's `/admin` page. Tags are stored on the box in `labels.boxes`
+(`"locations": ["water", "land"]`). `python export_locations.py` writes them to a CSV,
+and `--sort-into sorted` also copies the frames into one folder per combination.
+
 ## Data rules
 
 - **Split by time, never by frame.** `export_dataset.py` assigns whole 10-minute

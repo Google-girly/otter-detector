@@ -1,2 +1,4 @@
 .env
 dataset_v*/
+sorted*/
+locations.csv
