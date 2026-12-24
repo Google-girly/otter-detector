@@ -7,6 +7,7 @@ import os
 import random
 import secrets
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 # Load the .env file so we can use SUPABASE_URL and SUPABASE_KEY
@@ -307,6 +308,67 @@ def get_volunteers(_=Depends(require_admin)):
         r.pop("active_ms", None)
         r["hours"] = _hours(r.get("labels"))
     return rows
+
+
+# ── Otter locations (admin "Locations" tab) ──────────────────────────────────────
+# Each box in labels.boxes can carry "locations": any of water / land / underwater.
+# The tags live on the box itself, so they stay with it when other boxes change.
+
+LOCATIONS = ("water", "land", "underwater")
+BOX_COORDS = ("x", "y", "width", "height")
+NIGHT_FRAMES_FILE = Path(__file__).resolve().parent / "excluded_frames.txt"
+
+
+def _night_frames() -> set[str]:
+    if not NIGHT_FRAMES_FILE.exists():
+        return set()
+    return {ln.strip() for ln in NIGHT_FRAMES_FILE.read_text().splitlines() if ln.strip() and not ln.startswith("#")}
+
+
+@router.get("/admin/locations")
+def get_locations(_=Depends(require_admin)):
+    """Every daylight frame with otter boxes, in filming order."""
+    rows, offset = [], 0
+    while True:  # page past PostgREST's 1000-row cap
+        chunk = (supabase.table("labels").select("id, boxes, images!inner(storage_path)")
+                 .eq("has_otter", True).order("id").range(offset, offset + 999).execute().data)
+        rows += chunk
+        if len(chunk) < 1000:
+            break
+        offset += 1000
+    night = _night_frames()
+    items = [{"label_id": r["id"], "path": r["images"]["storage_path"], "boxes": r["boxes"]}
+             for r in rows if r["boxes"] and r["images"]["storage_path"] not in night]
+    return sorted(items, key=lambda it: it["path"])
+
+
+@router.put("/admin/locations/{label_id}")
+def save_locations(label_id: str, payload: dict, _=Depends(require_admin)):
+    """Save the location tags of every box on one frame. Never moves a box."""
+    sent = payload.get("boxes")
+    if not isinstance(sent, list) or not all(isinstance(b, dict) for b in sent):
+        raise HTTPException(status_code=400, detail="boxes must be a list of boxes")
+    for b in sent:
+        tags = b.get("locations", [])
+        if not isinstance(tags, list) or any(t not in LOCATIONS for t in tags):
+            raise HTTPException(status_code=400, detail=f"locations must be from {LOCATIONS}")
+
+    rows = supabase.table("labels").select("boxes").eq("id", label_id).limit(1).execute().data
+    if not rows:
+        raise HTTPException(status_code=404, detail="Label not found")
+    boxes = rows[0]["boxes"] or []
+    coords = lambda bs: [[b.get(k) for k in BOX_COORDS] for b in bs]  # noqa: E731
+    if coords(boxes) != coords(sent):
+        raise HTTPException(status_code=409, detail="The boxes on this frame changed; reload")
+
+    for box, b in zip(boxes, sent):
+        tags = [t for t in LOCATIONS if t in b.get("locations", [])]
+        if tags:
+            box["locations"] = tags
+        else:
+            box.pop("locations", None)
+    supabase.table("labels").update({"boxes": boxes}).eq("id", label_id).execute()
+    return {"message": "Locations saved!"}
 
 
 # ── Model evaluation (see db/eval_schema.sql + review.html) ──────────────────────
